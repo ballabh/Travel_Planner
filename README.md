@@ -53,7 +53,7 @@ If you change the itinerary's number of stops, also update the maximum allowed `
 - Maps, authentication and shared updates require internet. The cached itinerary is available offline after a successful initial load. An offline first visit cannot work.
 - Restaurant distances/times are planning estimates. Follow live traffic, posted diversions and safe entrances. Never operate the controls while driving; ask a passenger.
 - Hotel M's breakfast and acceptance of the accompanying 13-year-old still need confirmation with the hotel.
-
+https://github.com/ballabh/Travel_Planner/new/main?filename=.github%2Fworkflows%2Fjekyll-docker.yml&workflow_template=ci%2Fjekyll-docker
 ## Preview and verify
 
 From this folder:

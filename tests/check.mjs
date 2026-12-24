@@ -16,7 +16,7 @@ function load() {
     return nodes.get(id);
   };
   const nav = [0,1,2].map(day => ({ dataset:{day}, classList:{toggle(){}} }));
-  const context = { document:{getElementById:get,querySelectorAll:()=>nav}, window:{}, navigator:{},
+  const context = { URLSearchParams, document:{getElementById:get,querySelectorAll:()=>nav}, window:{}, navigator:{},
     localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
     setTimeout:()=>1, clearTimeout(){}, confirm:()=>true, location:{protocol:'http:'} };
   vm.createContext(context);
@@ -25,12 +25,21 @@ function load() {
 }
 let page = load();
 assert.equal(page.context.window.tripApp.count,18);
+const route = new URL(page.context.window.tripApp.fullRouteUrl());
+assert.match(route.searchParams.get('origin'), /Delhi School of Excellence/);
+assert.match(route.searchParams.get('destination'), /FabHotel RR Grand/);
+assert.equal(route.searchParams.get('waypoints').split('|').length,3);
+assert.doesNotMatch(route.searchParams.get('waypoints'), /Mid.Land/);
 assert.equal(page.get('complete').disabled,true);
 page.get('start').onclick();
 assert.equal(page.context.window.tripApp.getState().started,true);
 page.get('complete').onclick();
 assert.equal(page.context.window.tripApp.getState().index,1);
 assert.match(page.get('nextTitle').textContent,/Breakfast/);
+const unchangedRoute = page.get('nextMap').innerHTML;
+page.get('complete').onclick();
+assert.equal(page.get('nextMap').innerHTML,unchangedRoute,'outbound checklist must keep one hotel-bound route');
+page.context.window.tripApp.apply({started:true,index:1});
 page = load();
 assert.equal(page.context.window.tripApp.getState().index,1,'progress persists after reload');
 page.nav[2].onclick();
