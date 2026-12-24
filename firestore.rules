@@ -32,6 +32,19 @@ service cloud.firestore {
       allow update: if owner(tripId) && valid()
         && request.resource.data.revision == resource.data.revision + 1;
       allow list, delete: if false;
+      match /telemetry/{entry} {
+        allow get: if tripId == 'andhra-dec-2026' && entry == 'distance';
+        allow create, update: if entry == 'distance' && owner(tripId)
+          && request.resource.data.keys().hasOnly(['coveredKm','totalKm','sampledAt','updatedAt'])
+          && request.resource.data.keys().hasAll(['coveredKm','totalKm','sampledAt','updatedAt'])
+          && request.resource.data.coveredKm is number
+          && request.resource.data.coveredKm >= 0 && request.resource.data.coveredKm <= 3000
+          && request.resource.data.totalKm is number
+          && request.resource.data.totalKm >= 1 && request.resource.data.totalKm <= 2000
+          && request.resource.data.sampledAt is number && request.resource.data.sampledAt >= 0
+          && request.resource.data.updatedAt == request.time;
+        allow list, delete: if false;
+      }
     }
   }
 }
