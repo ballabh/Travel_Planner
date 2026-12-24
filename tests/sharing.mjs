@@ -50,6 +50,7 @@ assert.equal(resetOwner.displayed.started,false,'reset must stop the shared jour
 assert.equal(resetOwner.displayed.index,0,'reset must clear milestones');
 assert.equal(resetOwner.el('start').hidden,false,'start is available again');
 assert.equal(resetOwner.el('complete').hidden,true,'no milestone completion after reset');
+assert.equal(resetOwner.el('reset').hidden,true,'no reset button for an unstarted, unshared trip');
 assert.equal(resetOwner.writes,2,'journey and distance reset in one transaction');
 assert.equal(resetOwner.savedWrites[1].value.coveredKm,0);
 assert.equal(resetOwner.savedWrites[1].value.sampledAt,0);
