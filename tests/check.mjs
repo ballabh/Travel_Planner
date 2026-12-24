@@ -60,6 +60,8 @@ assert.equal(page.get('complete').disabled,true,'viewers stay read-only after ch
 const manifest = JSON.parse(fs.readFileSync(root+'web/manifest.webmanifest','utf8'));
 assert.equal(manifest.start_url,'./');
 const html = fs.readFileSync(root+'web/index.html','utf8');
+assert.match(fs.readFileSync(root+'web/styles.css','utf8'), /\[hidden\]\s*\{\s*display:\s*none\s*!important\s*\}/, 'hidden sign-in controls must stay hidden despite button display styling');
 for(const match of html.matchAll(/(?:src|href)="\.\/([^"?#]+)"/g)) assert.ok(fs.existsSync(root+'web/'+match[1]),'missing asset '+match[1]);
 assert.equal([...html.matchAll(/id="([^"]+)"/g)].length,new Set([...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1])).size,'duplicate element IDs');
 console.log('PASS: syntax, 18 steps, controls, persistence, reset, viewer controls, asset references.');
+await import('./sharing.mjs');

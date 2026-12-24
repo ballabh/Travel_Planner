@@ -1,9 +1,15 @@
 import { sharing } from './config.js';
 const el = id => document.getElementById(id);
 const status = text => { el('sharedStatus').textContent = text; };
-if (sharing.enabled) connect().catch(error => {
-  status('Sharing could not load. Personal mode is available. ' + error.message);
-});
+const organiserPage = new URLSearchParams(location.search).get('organiser') === '1';
+if (sharing.enabled) {
+  window.tripSharedPermissions = () => window.tripApp.editable(false);
+  window.tripSharedPermissions();
+  for (const id of ['start','complete','reset']) el(id).hidden = true;
+  status('Connecting to shared trip…');
+  connect().catch(error => status('Shared progress unavailable. Updates remain locked. ' + error.message));
+}
+else status('Personal mode · Google sign-in and shared progress have not been configured.');
 async function connect() {
   const base = 'https://www.gstatic.com/firebasejs/13.5.1/';
   const [{ initializeApp }, authSDK, dbSDK] = await Promise.all([
@@ -15,11 +21,22 @@ async function connect() {
   const db = dbSDK.getFirestore(app);
   const ref = dbSDK.doc(db, 'trips', sharing.tripId);
   const accessRef = dbSDK.doc(db, 'access', sharing.tripId);
-  const personalHandlers = Object.fromEntries(['start','complete','reset'].map(id => [id, el(id).onclick]));
   let unsubscribe, owner = false, ready = false, busy = false, exists = false, revision = 0, generation = 0;
-  function permissions() { window.tripApp.editable(owner && ready && exists && !busy && navigator.onLine); }
-  window.addEventListener('offline', () => { if (auth.currentUser) { permissions(); status('Offline · showing last received progress. Updates are paused.'); } });
-  window.addEventListener('online', () => { if (auth.currentUser) { permissions(); status('Reconnecting to shared trip…'); } });
+  function permissions() {
+    const canEdit = organiserPage && owner;
+    for (const id of ['start','complete','reset']) el(id).hidden = !canEdit;
+    el('createShared').hidden = !canEdit || exists;
+    el('createShared').disabled = !ready || busy || !navigator.onLine;
+    window.tripApp.editable(canEdit && ready && exists && !busy && navigator.onLine);
+  }
+  window.tripSharedPermissions = permissions;
+  function showStatus() {
+    if (!ready) { status('Showing last received progress · reconnecting. Updates are paused.'); return; }
+    if (!exists) { status(owner ? 'Organiser · create the shared trip to begin.' : 'Waiting for the organiser to start the shared trip.'); return; }
+    status((owner ? 'Organiser · only your authorised account can update progress.' : 'View only · following the organiser. No sign-in needed.') + ' Connected.');
+  }
+  window.addEventListener('offline', () => { ready = false; permissions(); status('Offline · showing last received progress. Updates are paused.'); });
+  window.addEventListener('online', () => { permissions(); status('Reconnecting to shared trip…'); });
   async function change(action) {
     if (!owner || !ready || !exists || busy || !navigator.onLine) return;
     if (action === 'reset' && !confirm('Reset the shared trip for everyone?')) return;
@@ -38,14 +55,26 @@ async function connect() {
     } catch (error) { status('Update not saved: ' + error.message); }
     finally { busy = false; permissions(); }
   }
-  el('signIn').hidden = false;
+  el('signIn').hidden = !organiserPage;
   el('signIn').onclick = async () => {
+    el('signIn').disabled = true;
+    status('Opening Google sign-in…');
     try { await authSDK.signInWithPopup(auth, new authSDK.GoogleAuthProvider()); }
-    catch (error) { status('Sign-in failed: ' + error.message + ' Open in your main browser and allow the sign-in popup.'); }
+    catch (error) {
+      const hints = {
+        'auth/unauthorized-domain': 'Add this website hostname to Firebase Authentication → Settings → Authorized domains.',
+        'auth/operation-not-allowed': 'Enable the Google provider in Firebase Authentication → Sign-in method.',
+        'auth/popup-blocked': 'Allow popups for this site and open it in Chrome or Safari.',
+        'auth/popup-closed-by-user': 'Sign-in was closed. Tap Sign in to try again.',
+        'auth/network-request-failed': 'Check your internet connection and try again.',
+        'auth/invalid-api-key': 'Check the Firebase Web app configuration in web/config.js.'
+      };
+      status('Sign-in failed (' + (error.code || 'unknown') + '). ' + (hints[error.code] || error.message));
+    } finally { el('signIn').disabled = false; }
   };
   el('signOut').onclick = () => authSDK.signOut(auth).catch(error => status(error.message));
   el('createShared').onclick = async () => {
-    if (!owner || busy || !navigator.onLine) return;
+    if (!owner || !ready || busy || !navigator.onLine) return;
     busy = true; el('createShared').disabled = true;
     try {
       await dbSDK.runTransaction(db, async transaction => {
@@ -55,41 +84,35 @@ async function connect() {
     } catch (error) { status('Could not create trip: ' + error.message); }
     finally { busy = false; el('createShared').disabled = false; permissions(); }
   };
+  for (const id of ['start','complete','reset']) el(id).onclick = () => change(id);
+  // Public read of this one progress document; writes still require the organiser.
+  unsubscribe = dbSDK.onSnapshot(ref, { includeMetadataChanges: true }, snap => {
+    ready = !snap.metadata.fromCache; exists = snap.exists();
+    if (exists) {
+      const value = snap.data();
+      if (typeof value.started !== 'boolean' || !Number.isInteger(value.index) || value.index < 0 || value.index > window.tripApp.count || !Number.isInteger(value.revision)) {
+        ready = false; permissions(); status('Shared progress has an invalid format.'); return;
+      }
+      revision = value.revision;
+      window.tripApp.apply(value);
+    }
+    showStatus(); permissions();
+  }, error => { ready = false; permissions(); status('Shared progress unavailable: ' + error.message + ' The organiser may need to publish the updated Firestore rules.'); });
   authSDK.onAuthStateChanged(auth, async user => {
     const currentGeneration = ++generation;
-    if (unsubscribe) unsubscribe();
-    owner = false; ready = false; exists = false;
-    el('signIn').hidden = !!user; el('signOut').hidden = !user; el('createShared').hidden = true;
-    if (!user) {
-      window.tripSharedPermissions = null;
-      for (const [id, handler] of Object.entries(personalHandlers)) el(id).onclick = handler;
-      window.tripApp.editable(true);
-      status('Personal mode · sign in to follow the shared family trip.');
-      return;
-    }
-    window.tripSharedPermissions = permissions;
-    for (const id of ['start','complete','reset']) el(id).onclick = () => change(id);
-    permissions(); status('Checking family access…');
+    owner = false;
+    el('signIn').hidden = !organiserPage || !!user;
+    el('signOut').hidden = !organiserPage || !user;
+    permissions();
+    if (!organiserPage || !user) { showStatus(); return; }
+    status('Checking organiser access…');
     try {
       const access = await dbSDK.getDoc(accessRef);
       if (generation !== currentGeneration) return;
-      if (!access.exists()) throw new Error('Family access has not been configured.');
-      owner = user.email === access.data().ownerEmail;
-      unsubscribe = dbSDK.onSnapshot(ref, { includeMetadataChanges: true }, snap => {
-        if (generation !== currentGeneration) return;
-        ready = !snap.metadata.fromCache; exists = snap.exists();
-        el('createShared').hidden = !owner || exists;
-        if (exists) {
-          const value = snap.data();
-          if (typeof value.started !== 'boolean' || !Number.isInteger(value.index) || value.index < 0 || value.index > window.tripApp.count) {
-            ready = false; permissions(); status('Shared progress has an invalid format.'); return;
-          }
-          revision = value.revision;
-          window.tripApp.apply(value);
-          status((owner ? 'Organiser · you control shared progress.' : 'Family view · following organiser’s progress.') + (ready ? ' Connected.' : ' Showing cached progress; reconnecting…'));
-        } else status(owner ? 'Ready · create the shared trip to begin at the first stop.' : 'Waiting for the organiser to create the shared trip.');
-        permissions();
-      }, error => { ready = false; permissions(); status('Sharing unavailable: ' + error.message); });
-    } catch (error) { permissions(); status('No shared access: ' + error.message + ' Sign out to use personal mode.'); }
+      owner = access.exists() && user.emailVerified === true && user.email === access.data().ownerEmail;
+      permissions();
+      if (owner) showStatus();
+      else status('This account cannot update the trip. Only the configured organiser may do so.');
+    } catch (error) { permissions(); status('Organiser access denied: ' + error.message); }
   });
 }
