@@ -70,3 +70,4 @@ await import('./sharing.mjs');
 await import('./distance.mjs');
 
 await import('./family.mjs');
+await import('./startup.mjs');
