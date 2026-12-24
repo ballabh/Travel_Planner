@@ -23,7 +23,7 @@ async function connect() {
   const ref = dbSDK.doc(db, 'trips', sharing.tripId);
   const accessRef = dbSDK.doc(db, 'access', sharing.tripId);
   const distanceRef = dbSDK.doc(db, 'trips', sharing.tripId, 'telemetry', 'distance');
-  let lastDistanceWrite = 0, distanceBusy = false;
+  let lastDistanceWrite = 0, distanceBusy = false, distanceWrite;
   let unsubscribe, owner = false, ready = false, busy = false, exists = false, revision = 0, generation = 0;
   function permissions() {
     const canEdit = organiserPage && owner;
@@ -31,7 +31,7 @@ async function connect() {
     el('start').hidden = !canEdit || progress.started;
     el('complete').hidden = !canEdit || !progress.started || progress.index >= window.tripApp.count;
     el('reset').hidden = !canEdit;
-    window.distanceTracker?.access(canEdit && ready && navigator.onLine);
+    window.distanceTracker?.access(canEdit && ready && !busy && navigator.onLine);
     el('createShared').hidden = !canEdit || exists;
     el('createShared').disabled = !ready || busy || !navigator.onLine;
     window.tripApp.editable(canEdit && ready && exists && !busy && navigator.onLine);
@@ -40,30 +40,45 @@ async function connect() {
   function showStatus() {
     if (!ready) { status('Showing last received progress · reconnecting. Updates are paused.'); return; }
     if (!exists) { status(owner ? 'Organiser · create the shared trip to begin.' : 'Waiting for the organiser to start the shared trip.'); return; }
+    if (!window.tripApp.getState().started) {
+      status(owner ? 'Journey not started · sharing is stopped. Press Start journey when ready.' : 'Journey not started · progress will appear once the organiser starts sharing.');
+      return;
+    }
     status((owner ? 'Organiser · only your authorised account can update progress.' : 'View only · following the organiser. No sign-in needed.') + ' Connected.');
   }
   window.addEventListener('offline', () => { ready = false; permissions(); status('Offline · showing last received progress. Updates are paused.'); });
   window.addEventListener('online', () => { permissions(); status('Reconnecting to shared trip…'); });
   async function change(action) {
-    if (!owner || !ready || !exists || busy || !navigator.onLine) return;
-    if (action === 'reset' && !confirm('Reset the shared trip for everyone?')) return;
+    if (!owner || !ready || !exists || busy || !navigator.onLine) {
+      if (action === 'reset') status('Reset is unavailable. Sign in as the organiser and wait for the connection to finish.');
+      return;
+    }
+    if (action === 'reset' && !confirm('Stop sharing and reset the journey for everyone?')) return;
     busy = true; permissions();
+    status(action === 'reset' ? 'Stopping sharing and clearing journey progress…' : 'Saving journey progress…');
     const expected = revision;
     try {
-      await dbSDK.runTransaction(db, async transaction => {
+      if (action === 'reset' && distanceWrite) await distanceWrite;
+      const saved = await dbSDK.runTransaction(db, async transaction => {
         const snap = await transaction.get(ref);
-        if (!snap.exists() || snap.data().revision !== expected) throw new Error('Progress changed on another device. Review the latest stop and try again.');
+        if (!snap.exists() || (action !== 'reset' && snap.data().revision !== expected)) throw new Error('Progress changed on another device. Review the latest stop and try again.');
         const old = snap.data();
         const next = action === 'reset' ? { started: false, index: 0 } : action === 'start'
           ? { started: true, index: old.index === 0 ? 1 : old.index }
           : { started: old.started, index: Math.min(window.tripApp.count, old.index + 1) };
-        transaction.set(ref, { ...next, revision: expected + 1, updatedAt: dbSDK.serverTimestamp() });
+        const value = { ...next, revision: old.revision + 1, updatedAt: dbSDK.serverTimestamp() };
+        transaction.set(ref, value);
+        if (action === 'reset') {
+          transaction.set(distanceRef, { coveredKm: 0, totalKm: window.distanceTracker?.get().totalKm || 330, sampledAt: 0, updatedAt: dbSDK.serverTimestamp() });
+        }
+        return value;
       });
-      if (action === 'reset' && window.distanceTracker) {
-        window.distanceTracker.reset();
-        await dbSDK.setDoc(distanceRef, { ...window.distanceTracker.get(), updatedAt: dbSDK.serverTimestamp() });
-      }
-    } catch (error) { status('Update not saved: ' + error.message); }
+      revision = saved.revision;
+      window.tripApp.apply(saved);
+      window.tripFamilyUI?.received();
+      if (action === 'reset') { window.distanceTracker?.reset(); lastDistanceWrite = 0; }
+      showStatus();
+    } catch (error) { status((action === 'reset' ? 'Reset failed; journey was not reset. Publish the latest Firestore rules and check your connection. ' : 'Update not saved: ') + error.message); }
     finally { busy = false; permissions(); }
   }
   el('signIn').hidden = !organiserPage;
@@ -85,18 +100,19 @@ async function connect() {
   };
   if (window.distanceTracker) {
     window.onTripDistanceChange = async value => {
-      if (!owner || !ready || !exists || !navigator.onLine || distanceBusy) return;
+      if (!owner || !ready || !exists || busy || !window.tripApp.getState().started || !navigator.onLine || distanceBusy) return;
       const now = Date.now();
       if (value.sampledAt && now-lastDistanceWrite < 30000) return;
       distanceBusy = true;
       try {
-        await dbSDK.setDoc(distanceRef, { ...value, updatedAt: dbSDK.serverTimestamp() });
+        distanceWrite = dbSDK.setDoc(distanceRef, { ...value, updatedAt: dbSDK.serverTimestamp() });
+        await distanceWrite;
         lastDistanceWrite = now;
       } catch (error) { status('Distance has not synced: ' + error.message); }
-      finally { distanceBusy = false; }
+      finally { distanceBusy = false; distanceWrite = undefined; }
     };
     dbSDK.onSnapshot(distanceRef, snap => {
-      if (snap.exists()) window.distanceTracker.apply(snap.data());
+      if (snap.exists() && window.tripApp.getState().started) window.distanceTracker.apply(snap.data());
     }, error => status('Distance sharing unavailable: publish the updated Firestore rules. ' + error.message));
   }
   el('signOut').onclick = () => authSDK.signOut(auth).catch(error => status(error.message));
