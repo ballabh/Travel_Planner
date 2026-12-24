@@ -1,4 +1,4 @@
-const CACHE = 'andhra-trip-v7';
+const CACHE = 'andhra-trip-v8';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './distance.js', './family.js', './shared.js', './config.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));

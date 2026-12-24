@@ -1,6 +1,6 @@
 import { sharing } from './config.js';
 const el = id => document.getElementById(id);
-const status = text => { el('sharedStatus').textContent = text; window.familyDashboard?.connection(text); };
+const status = text => { el('sharedStatus').textContent = text; window.tripFamilyUI?.connection(text); };
 const organiserPage = new URLSearchParams(location.search).get('organiser') === '1';
 if (sharing.enabled) {
   window.tripSharedPermissions = () => window.tripApp.editable(false);
@@ -122,7 +122,7 @@ async function connect() {
       }
       revision = value.revision;
       window.tripApp.apply(value);
-      window.familyDashboard?.received();
+      window.tripFamilyUI?.received();
     }
     showStatus(); permissions();
   }, error => { ready = false; permissions(); status('Shared progress unavailable: ' + error.message + ' The organiser may need to publish the updated Firestore rules.'); });

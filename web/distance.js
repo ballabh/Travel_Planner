@@ -10,7 +10,7 @@
     el('totalDistance').value = data.totalKm;
     el('distanceSetup').hidden = !canEdit;
     try { localStorage.setItem('andhraDistance2026', JSON.stringify(data)); } catch {}
-    window.familyDashboard?.refresh();
+    window.tripFamilyUI?.refresh();
   }
   function announce() { render(); window.onTripDistanceChange?.({ ...data }); }
   function reset() { data.coveredKm = 0; data.sampledAt = 0; lastFix = undefined; render(); }

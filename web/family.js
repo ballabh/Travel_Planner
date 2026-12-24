@@ -55,7 +55,7 @@
     $('familyDisclaimer').hidden=!running;
     $('familyDisclaimer').textContent=outbound?'GPS-recorded travel and planned remaining distance are estimates. Gaps or detours affect accuracy. Use Google Maps for live road distance and traffic.':'The organiser updates milestones. Distance and arrival tracking currently cover only DSE → RR Grand.';
   }
-  window.familyDashboard={refresh:render,connection(text){connection=text;render();},received(){received=true;render();}};
+  window.tripFamilyUI={refresh:render,connection(text){connection=text;render();},received(){received=true;render();}};
   render();
   setInterval(render,30000);
   window.addEventListener('online',render);window.addEventListener('offline',render);
