@@ -30,6 +30,8 @@ assert.match(route.searchParams.get('origin'), /Delhi School of Excellence/);
 assert.match(route.searchParams.get('destination'), /FabHotel RR Grand/);
 assert.equal(route.searchParams.get('waypoints').split('|').length,3);
 assert.doesNotMatch(route.searchParams.get('waypoints'), /Mid.Land/);
+assert.match(route.searchParams.get('waypoints'), /LB Nagar/);
+assert.doesNotMatch(route.searchParams.get('waypoints'), /Shamshabad/);
 assert.equal(page.get('complete').disabled,true);
 assert.equal(page.get('reset').hidden,true,'reset is hidden before departure');
 page.get('start').onclick();
