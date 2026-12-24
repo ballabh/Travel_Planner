@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
-for (const file of ['app.js','shared.js','config.js','sw.js']) {
+for (const file of ['app.js','distance.js','family.js','shared.js','config.js','sw.js']) {
   const result = spawnSync(process.execPath, ['--input-type=module','--check'], { input: fs.readFileSync(root + 'web/' + file, 'utf8'), encoding: 'utf8' });
   assert.equal(result.status, 0, file + ': ' + result.stderr);
 }
@@ -33,7 +33,8 @@ assert.doesNotMatch(route.searchParams.get('waypoints'), /Mid.Land/);
 assert.equal(page.get('complete').disabled,true);
 page.get('start').onclick();
 assert.equal(page.context.window.tripApp.getState().started,true);
-page.get('complete').onclick();
+assert.equal(page.get('start').hidden,true);
+assert.equal(page.get('complete').hidden,false);
 assert.equal(page.context.window.tripApp.getState().index,1);
 assert.match(page.get('nextTitle').textContent,/Breakfast/);
 const unchangedRoute = page.get('nextMap').innerHTML;
@@ -65,3 +66,7 @@ for(const match of html.matchAll(/(?:src|href)="\.\/([^"?#]+)"/g)) assert.ok(fs.
 assert.equal([...html.matchAll(/id="([^"]+)"/g)].length,new Set([...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1])).size,'duplicate element IDs');
 console.log('PASS: syntax, 18 steps, controls, persistence, reset, viewer controls, asset references.');
 await import('./sharing.mjs');
+
+await import('./distance.mjs');
+
+await import('./family.mjs');

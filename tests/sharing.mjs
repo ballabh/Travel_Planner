@@ -22,7 +22,7 @@ async function fixture(organiser) {
       runTransaction:async(_,cb)=>cb({get:async()=>({exists:()=>true,data:()=>progress}),set:()=>{writes++;}})}
   };
   const context = {mock,URLSearchParams,location:{search:organiser?'?organiser=1':''},navigator:{onLine:true},document:{getElementById:el},confirm:()=>true,
-    window:{addEventListener(){},tripApp:{count:18,editable:v=>{editable=v;},apply:v=>{displayed=v;}}}};
+    window:{addEventListener(){},tripApp:{getState:()=>displayed||{started:false,index:0},count:18,editable:v=>{editable=v;},apply:v=>{displayed=v;}}}};
   vm.createContext(context);vm.runInContext(source,context);
   await new Promise(resolve=>setImmediate(resolve));
   const publish=()=>listener({exists:()=>true,data:()=>progress,metadata:{fromCache:false}});
