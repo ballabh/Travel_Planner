@@ -30,7 +30,7 @@ async function connect() {
     const progress = window.tripApp.getState();
     el('start').hidden = !canEdit || progress.started;
     el('complete').hidden = !canEdit || !progress.started || progress.index >= window.tripApp.count;
-    el('reset').hidden = !canEdit;
+    el('reset').hidden = !canEdit || !exists || !progress.started;
     window.distanceTracker?.access(canEdit && ready && !busy && navigator.onLine);
     el('createShared').hidden = !canEdit || exists;
     el('createShared').disabled = !ready || busy || !navigator.onLine;
