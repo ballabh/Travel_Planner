@@ -2,7 +2,7 @@
 const days=[
 {title:'Friday · Hyderabad to Vijayawada',items:[
 ['Leave Delhi School of Excellence, Attapur','5:30am','Open the full hotel-bound route once. Start near Delhi School of Excellence, Pillar 143, Hyderguda, Attapur. Keep Google Maps running through the breaks.','Delhi School of Excellence Attapur Pillar 143 Hyderabad'],
-['Breakfast · Hotel Vivera, Narketpally','First comfort break','Use the Hyderabad-to-Vijayawada branch on the left; the chain has a separate return-side branch. Allow 30–40 minutes. This can exceed 100 km from Attapur via ORR: take an earlier safe left-side break if needed.','Hotel Vivera Hyderabad Vijayawada Highway Narketpally'],
+['Breakfast · Hotel Vivera, Narketpally','First comfort break','Use the Hyderabad-to-Vijayawada branch on the left; the chain has a separate return-side branch. Allow 30–40 minutes. Take an earlier safe left-side break if needed; do not wait for this stop if tired.','Hotel Vivera Hyderabad Vijayawada Highway Narketpally'],
 ['Washroom & tea · 7 Food Court, Rayangudem','Second comfort break','Near Suryapet, reported on the left towards Vijayawada. Take 15–20 minutes. Keep the existing hotel-bound navigation; continue after the waypoint. If access needs a U-turn or detour, skip this stop.','7 Food Court Rayangudem Suryapet'],
 ['Optional comfort break · Kodad / Garikapadu stretch','After another 80–100 km, or sooner','Choose an open restaurant with washrooms and a safe entrance on your left. No unverified restaurant is forced into navigation here. Stay on NH65; skip any entrance requiring a U-turn.',''],
 ['Check in · FabHotel RR Grand','Around 12:30–2pm','Continue on the same route to FabHotel RR Grand near Trendset Mall, Benz Circle. Lunch and rest after check-in; arrival depends on stops and traffic.','FabHotel RR Grand Vijayawada Trendset Mall'],
@@ -28,7 +28,7 @@ const flat=days.flatMap((d,di)=>d.items.map((v,ii)=>({v,di,ii})));let state={sta
 const outboundRoute = {
  origin: 'Delhi School of Excellence, Pillar No 143, Hyderguda, Attapur, Hyderabad',
  destination: 'FabHotel RR Grand Next to Trendset Mall Acharya Ranga Nagar Benz Circle Vijayawada',
- waypoints: ['Shamshabad ORR Interchange Hyderabad', 'Hotel Vivera Hyderabad Vijayawada Highway Narketpally 6568+GR7', '7 Food Court Rayangudem Suryapet 17.1506494,79.5769862']
+ waypoints: ['LB Nagar Vijayawada Highway Hyderabad', 'Hotel Vivera Hyderabad Vijayawada Highway Narketpally 6568+GR7', '7 Food Court Rayangudem Suryapet 17.1506494,79.5769862']
 };
 function fullRouteUrl() {
  const params = new URLSearchParams({api:'1', origin:outboundRoute.origin, destination:outboundRoute.destination, travelmode:'driving', waypoints:outboundRoute.waypoints.join('|')});
