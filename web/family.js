@@ -18,13 +18,20 @@
     const hour=Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hour12:false,timeZone:'Asia/Kolkata'}).format(new Date()));
     $('familyGreeting').textContent=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening';
     const phase=phases.find(p=>trip.index<=p.max);
-    $('familyMessage').textContent=!received?'Waiting for shared trip status':!trip.started?'Our journey starts soon':phase?'Our journey is underway':'We have completed our trip';
+    const running=received&&trip.started;
+    $('familyMessage').textContent=!running?'The journey has not started yet':phase?.number===1?'Great, we’ve started our first milestone!':phase?'On to milestone '+phase.number+'!':'We have completed our trip';
+    $('familyIntro').textContent=!running?'Welcome! Progress will appear here once the organiser starts and shares the journey.':'Follow our family journey here. Milestones update automatically; distance appears as GPS updates arrive.';
+    for(const id of ['familyRouteCard','familyNextCard','familyGraphic'])$(id).hidden=!running;
+    $('familyGraphicFrom').textContent=phase?.number===1?'DSE · Attapur':'Milestone '+(phase?.number||6);
+    $('familyGraphicTo').textContent=phase?.number===1?'RR Grand · Vijayawada':phase?.title||'Trip complete';
+    const fraction=phase?.number===1&&distance?.sampledAt?Math.min(1,Math.max(0,distance.coveredKm/distance.totalKm)):phase?0:1;
+    $('familyCar').style.left=(fraction*90)+'%';
     $('familyPhase').textContent=phase?'Milestone '+phase.number+' of '+phases.length:'All milestones complete';
     $('familyRoute').textContent=phase?.title||'Home, with memories';
     $('familyPlace').textContent=phase?.place||'Thank you for following our journey';
     $('familyNext').textContent=!received?'Fetching the organiser’s update…':!trip.started?'Waiting for the organiser to start':trip.milestone||'Trip completed';
     $('familyConnection').textContent=navigator.onLine===false?'Offline · showing the last received journey status.':connection;
-    const outbound=phase?.number===1;
+    const outbound=running&&phase?.number===1;
     $('familyDistanceSection').hidden=!outbound;
     $('familyEtaSection').hidden=!outbound;
     const fresh=received&&navigator.onLine!==false&&distance?.sampledAt>0&&Date.now()-distance.sampledAt<180000;
@@ -44,7 +51,8 @@
       }
     }
     $('familyMap').href=trip.map;
-    $('familyMap').hidden=!phase;
+    $('familyMap').hidden=!running||!phase;
+    $('familyDisclaimer').hidden=!running;
     $('familyDisclaimer').textContent=outbound?'GPS-recorded travel and planned remaining distance are estimates. Gaps or detours affect accuracy. Use Google Maps for live road distance and traffic.':'The organiser updates milestones. Distance and arrival tracking currently cover only DSE → RR Grand.';
   }
   window.familyDashboard={refresh:render,connection(text){connection=text;render();},received(){received=true;render();}};
