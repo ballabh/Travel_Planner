@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function access(tripId) {
+      return get(/databases/$(database)/documents/access/$(tripId)).data;
+    }
+    function member(tripId) {
+      return verified() && (request.auth.token.email == access(tripId).ownerEmail
+        || request.auth.token.email in access(tripId).viewerEmails);
+    }
+    function owner(tripId) {
+      return verified() && request.auth.token.email == access(tripId).ownerEmail;
+    }
+    function valid() {
+      return request.resource.data.keys().hasOnly(['started','index','revision','updatedAt'])
+        && request.resource.data.keys().hasAll(['started','index','revision','updatedAt'])
+        && request.resource.data.started is bool
+        && request.resource.data.index is int
+        && request.resource.data.index >= 0 && request.resource.data.index <= 18
+        && (request.resource.data.started || request.resource.data.index == 0)
+        && request.resource.data.revision is int
+        && request.resource.data.updatedAt == request.time;
+    }
+    match /access/{tripId} {
+      allow get: if member(tripId);
+      allow list, write: if false;
+    }
+    match /trips/{tripId} {
+      allow get: if member(tripId);
+      allow create: if owner(tripId) && valid() && request.resource.data.revision == 0
+        && request.resource.data.index == 0 && request.resource.data.started == false;
+      allow update: if owner(tripId) && valid()
+        && request.resource.data.revision == resource.data.revision + 1;
+      allow list, delete: if false;
+    }
+  }
+}

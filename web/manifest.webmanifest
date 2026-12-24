@@ -1,0 +1,11 @@
+{
+  "id": "./",
+  "name": "Andhra Family Trip",
+  "short_name": "Our Trip",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5ee",
+  "theme_color": "#123c37",
+  "icons": [{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]
+}

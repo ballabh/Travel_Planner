@@ -1,0 +1,58 @@
+
+const days=[
+{title:'Friday · Hyderabad to Vijayawada',items:[
+['Leave Attapur','5:30am','Allow approximately 7–8½ hours including breaks and traffic. Start rested, with fuel, FASTag and drinking water.','Attapur Hyderabad'],
+['Breakfast · 7 Midway Plaza, Chityal','Around 7:15–7:45am','Approximately 95–115 km / 1¾–2¼ hours from Attapur via ORR. Break 30–40 minutes. Backup: Hotel Vivera, Narketpally.','7 Midway Plaza Chityal Peddakaparthy'],
+['Washroom & tea · Highway Seven','Around 9–9:30am','Rayangudem, near Suryapet. Approximately 55–70 km / 50–75 minutes from Chityal. Break 15–20 minutes; this leg is deliberately shorter.','Highway Seven Rayangudem Suryapet'],
+['Break · Mid-Land, Anumanchipalli','Around 10:30–11:30am','Approximately 70–85 km / 1–1½ hours from Suryapet. Break 20–30 minutes. Select the Anumanchipalli branch near Garikapadu.','Mid Land Restaurant Anumanchipalli'],
+['Check in · FabHotel RR Grand','Around 12:30–2pm','Approximately 70–85 km / 1½–2 hours from Anumanchipalli. Lunch and rest after check-in.','FabHotel RR Grand Vijayawada Trendset Mall'],
+['Sri Kanaka Durga Temple','Leave hotel around 4pm','Allow city-traffic and darshan time. Check same-day temple access arrangements; choose the least strenuous access for your mother. Return to RR Grand for the night.','Sri Kanaka Durga Temple Vijayawada']
+]},
+{title:'Saturday · Mangalagiri and Suryalanka',items:[
+['Breakfast & check out · RR Grand','7:30–8am departure','Have breakfast and load luggage. Leave enough time for the morning temple visit.','FabHotel RR Grand Vijayawada'],
+['Sri Panakala Lakshmi Narasimha Swamy Temple','Morning visit','Mangalagiri: allow 40–60 minutes driving from the hotel and 1½–2 hours for the visit. Confirm that day’s opening hours and vehicle access.','Panakala Lakshmi Narasimha Swamy Temple Mangalagiri'],
+['Drive to Bapatla · short comfort break','Late morning','Continue via Guntur and Ponnur. Allow approximately 2½–3 hours to Hotel M including a short restaurant / washroom break. Choose a suitable open restaurant before anyone becomes uncomfortable.','Hotel M Suryalanka Bapatla'],
+['Check in · Hotel M','Around 1–2pm','Notify the hotel of the revised arrival time. Lunch and rest. One four-bed AC room with an extra person is booked.','Hotel M Suryalanka Bapatla'],
+['Suryalanka Beach','Around 4pm','Approximately 5½–6 km / 15–20 minutes from the hotel, subject to its exact entrance. Enjoy the beach and return to Hotel M for the night. Follow local swimming warnings.','Suryalanka Beach Bapatla']
+]},
+{title:'Sunday · Return to Attapur',items:[
+['Optional sunrise & breakfast','Early morning','Visit the beach only if everyone is comfortable with the early start. Have breakfast and pack.','Suryalanka Beach Bapatla'],
+['Check out · Hotel M','By 10am','Begin the return with fuel and water. Allow approximately 9–11 hours with breaks on the longer route via Vijayawada.','Hotel M Suryalanka Bapatla'],
+['Return via Guntur & Vijayawada','Morning / midday','Take Bapatla → Guntur → Vijayawada, then join NH65 towards Hyderabad. Take a suitable restaurant break after 80–100 km or earlier as needed.','Vijayawada'],
+['Break · Mid-Land, Anumanchipalli','As needed','Use a safe entrance on your direction of travel. Take 20–40 minutes for food and washrooms.','Mid Land Restaurant Anumanchipalli'],
+['Break · Highway Seven, Suryapet','As needed','Plan breaks roughly every 80–100 km or 90 minutes; stop sooner if tired. Take 15–30 minutes.','Highway Seven Rayangudem Suryapet'],
+['Break · Chityal / Narketpally','As needed','Choose 7 Midway Plaza or Hotel Vivera with safe access from your carriageway. Take 15–30 minutes before the final leg.','7 Midway Plaza Chityal'],
+['Home · Attapur','Evening, traffic dependent','Continue NH65 → Pedda Amberpet ORR → Shamshabad → Attapur. If tired, take another safe break before entering the city.','Attapur Hyderabad']
+]}];
+const flat=days.flatMap((d,di)=>d.items.map((v,ii)=>({v,di,ii})));let state={started:false,index:0,day:0};try{Object.assign(state,JSON.parse(localStorage.getItem('andhraTrip2026')||'{}'))}catch(e){}state.index=Math.max(0,Math.min(flat.length,Number(state.index)||0));state.day=Math.max(0,Math.min(2,Number(state.day)||0));let timer,watch;
+const $=id=>document.getElementById(id);const maps=q=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(q)+'&travelmode=driving';
+function save(){try{localStorage.setItem('andhraTrip2026',JSON.stringify(state))}catch(e){$('gps').textContent='Storage unavailable: keep this page open to retain progress.'}}
+function remind(){clearTimeout(timer);timer=setTimeout(()=>{$('toast').textContent='Time for a comfort check: consider a safe restaurant / washroom break. Stop only where it is safe.';$('toast').style.display='block'},90*60*1000)}
+function render(){const current=flat[state.index];$('nextTitle').textContent=state.started?(current?'Next: '+current.v[0]:'Trip completed'):'Ready for the road';$('nextInfo').textContent=state.started?(current?current.v[1]+' · '+current.v[2]:'All planned stops are complete.'): 'Start on Friday 25 December. Mark each stop completed to show the next one.';$('bar').style.width=(state.index/flat.length*100)+'%';$('start').hidden=state.started;$('complete').disabled=!state.started||!current;$('nextMap').innerHTML=current?'<a class="btn" target="_blank" rel="noopener" href="'+maps(current.v[3])+'">Navigate to '+(state.index===0?'start':'next stop')+'</a>':'';
+$('days').innerHTML=days.map((d,di)=>'<section class="day" style="display:'+(di===state.day?'block':'none')+'"><h2>'+d.title+'</h2>'+d.items.map((v,ii)=>{let ix=flat.findIndex(f=>f.di===di&&f.ii===ii);return '<article class="card '+(ix===state.index&&state.started?'active':'')+' '+(ix<state.index?'done':'')+'"><div class="eyebrow">'+v[1]+(ix<state.index?' · completed':'')+'</div><h2>'+v[0]+'</h2><p>'+v[2]+'</p><div class="mapbuttons"><a class="btn secondary" target="_blank" rel="noopener" href="'+maps(v[3])+'">Google Maps</a></div></article>'}).join('')+'</section>').join('');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('selected',+b.dataset.day===state.day));save();window.tripSharedPermissions?.()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{state.day=+b.dataset.day;render()});$('start').onclick=()=>{state.started=true;state.day=flat[state.index]?.di||0;remind();render()};$('complete').onclick=()=>{if(state.index<flat.length)state.index++;state.day=flat[state.index]?.di??2;$('toast').style.display='none';if(state.index<flat.length)remind();else clearTimeout(timer);render()};$('reset').onclick=()=>{if(confirm('Reset all journey progress?')){state={started:false,index:0,day:0};clearTimeout(timer);$('toast').style.display='none';render()}};
+$('locate').onclick=()=>{if(!navigator.geolocation){$('gps').textContent='Location is unavailable in this browser. Use the Google Maps buttons.';return}if(watch!==undefined){navigator.geolocation.clearWatch(watch);watch=undefined;$('locate').textContent='Enable location';$('gps').textContent='Location turned off.';return}watch=navigator.geolocation.watchPosition(p=>{$('gps').textContent='Location active · accuracy about '+Math.round(p.coords.accuracy)+' m. Google Maps will use your current location when navigation opens.';$('locate').textContent='Turn off location'},e=>{$('gps').textContent='Location unavailable. Open over HTTPS and allow location, or use the Maps buttons.';if(watch!==undefined)navigator.geolocation.clearWatch(watch);watch=undefined},{enableHighAccuracy:true,maximumAge:30000,timeout:20000})};render();if(state.started&&state.index<flat.length)remind();
+
+window.tripApp = {
+  count: flat.length,
+  getState: () => ({ started: state.started, index: state.index }),
+  apply: value => {
+    const changed = state.index !== value.index || state.started !== value.started;
+    state.started = value.started;
+    state.index = value.index;
+    if (changed) state.day = flat[value.index]?.di ?? 2;
+    render();
+    if (changed) {
+      if (state.started && state.index < flat.length) remind();
+      else clearTimeout(timer);
+    }
+  },
+  editable: enabled => {
+    $('start').disabled = !enabled;
+    $('complete').disabled = !enabled || !state.started || state.index >= flat.length;
+    $('reset').disabled = !enabled;
+  }
+};
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
