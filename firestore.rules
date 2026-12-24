@@ -7,10 +7,6 @@ service cloud.firestore {
     function access(tripId) {
       return get(/databases/$(database)/documents/access/$(tripId)).data;
     }
-    function member(tripId) {
-      return verified() && (request.auth.token.email == access(tripId).ownerEmail
-        || request.auth.token.email in access(tripId).viewerEmails);
-    }
     function owner(tripId) {
       return verified() && request.auth.token.email == access(tripId).ownerEmail;
     }
@@ -25,11 +21,12 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
     match /access/{tripId} {
-      allow get: if member(tripId);
+      allow get: if owner(tripId);
       allow list, write: if false;
     }
     match /trips/{tripId} {
-      allow get: if member(tripId);
+      // Anyone with the family site can read this trip's progress, without login.
+      allow get: if tripId == 'andhra-dec-2026';
       allow create: if owner(tripId) && valid() && request.resource.data.revision == 0
         && request.resource.data.index == 0 && request.resource.data.started == false;
       allow update: if owner(tripId) && valid()

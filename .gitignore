@@ -1,0 +1,8 @@
+.DS_Store
+Thumbs.db
+node_modules/
+.firebase/
+*-debug.log
+service-account*.json
+*.pem
+*.key
