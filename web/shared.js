@@ -1,9 +1,10 @@
 import { sharing } from './config.js';
 const el = id => document.getElementById(id);
-const status = text => { el('sharedStatus').textContent = text; };
+const status = text => { el('sharedStatus').textContent = text; window.familyDashboard?.connection(text); };
 const organiserPage = new URLSearchParams(location.search).get('organiser') === '1';
 if (sharing.enabled) {
   window.tripSharedPermissions = () => window.tripApp.editable(false);
+  window.distanceTracker?.access(false);
   window.tripSharedPermissions();
   for (const id of ['start','complete','reset']) el(id).hidden = true;
   status('Connecting to shared trip…');
@@ -21,10 +22,16 @@ async function connect() {
   const db = dbSDK.getFirestore(app);
   const ref = dbSDK.doc(db, 'trips', sharing.tripId);
   const accessRef = dbSDK.doc(db, 'access', sharing.tripId);
+  const distanceRef = dbSDK.doc(db, 'trips', sharing.tripId, 'telemetry', 'distance');
+  let lastDistanceWrite = 0, distanceBusy = false;
   let unsubscribe, owner = false, ready = false, busy = false, exists = false, revision = 0, generation = 0;
   function permissions() {
     const canEdit = organiserPage && owner;
-    for (const id of ['start','complete','reset']) el(id).hidden = !canEdit;
+    const progress = window.tripApp.getState();
+    el('start').hidden = !canEdit || progress.started;
+    el('complete').hidden = !canEdit || !progress.started || progress.index >= window.tripApp.count;
+    el('reset').hidden = !canEdit;
+    window.distanceTracker?.access(canEdit && ready && navigator.onLine);
     el('createShared').hidden = !canEdit || exists;
     el('createShared').disabled = !ready || busy || !navigator.onLine;
     window.tripApp.editable(canEdit && ready && exists && !busy && navigator.onLine);
@@ -48,10 +55,14 @@ async function connect() {
         if (!snap.exists() || snap.data().revision !== expected) throw new Error('Progress changed on another device. Review the latest stop and try again.');
         const old = snap.data();
         const next = action === 'reset' ? { started: false, index: 0 } : action === 'start'
-          ? { started: true, index: old.index }
+          ? { started: true, index: old.index === 0 ? 1 : old.index }
           : { started: old.started, index: Math.min(window.tripApp.count, old.index + 1) };
         transaction.set(ref, { ...next, revision: expected + 1, updatedAt: dbSDK.serverTimestamp() });
       });
+      if (action === 'reset' && window.distanceTracker) {
+        window.distanceTracker.reset();
+        await dbSDK.setDoc(distanceRef, { ...window.distanceTracker.get(), updatedAt: dbSDK.serverTimestamp() });
+      }
     } catch (error) { status('Update not saved: ' + error.message); }
     finally { busy = false; permissions(); }
   }
@@ -72,6 +83,22 @@ async function connect() {
       status('Sign-in failed (' + (error.code || 'unknown') + '). ' + (hints[error.code] || error.message));
     } finally { el('signIn').disabled = false; }
   };
+  if (window.distanceTracker) {
+    window.onTripDistanceChange = async value => {
+      if (!owner || !ready || !exists || !navigator.onLine || distanceBusy) return;
+      const now = Date.now();
+      if (value.sampledAt && now-lastDistanceWrite < 30000) return;
+      distanceBusy = true;
+      try {
+        await dbSDK.setDoc(distanceRef, { ...value, updatedAt: dbSDK.serverTimestamp() });
+        lastDistanceWrite = now;
+      } catch (error) { status('Distance has not synced: ' + error.message); }
+      finally { distanceBusy = false; }
+    };
+    dbSDK.onSnapshot(distanceRef, snap => {
+      if (snap.exists()) window.distanceTracker.apply(snap.data());
+    }, error => status('Distance sharing unavailable: publish the updated Firestore rules. ' + error.message));
+  }
   el('signOut').onclick = () => authSDK.signOut(auth).catch(error => status(error.message));
   el('createShared').onclick = async () => {
     if (!owner || !ready || busy || !navigator.onLine) return;
@@ -95,6 +122,7 @@ async function connect() {
       }
       revision = value.revision;
       window.tripApp.apply(value);
+      window.familyDashboard?.received();
     }
     showStatus(); permissions();
   }, error => { ready = false; permissions(); status('Shared progress unavailable: ' + error.message + ' The organiser may need to publish the updated Firestore rules.'); });
